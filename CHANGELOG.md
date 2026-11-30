@@ -6,6 +6,21 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [1.14.1] - 2026-11-30
+
+### Fixed
+- **`{{app_name}}` follows APP_NAME.** When the sender passed no `app_name`, the provider read it
+  only from this extension's own `emailnotification.app_name`, which apps rarely set, so subjects
+  went out as "Your Glueful Application verification code" even with `APP_NAME` set. It now falls
+  back to the framework's shared mail variables (`services.mail.templates.global_variables.app_name`,
+  which reads `APP_NAME`), then `app.name`, before the old default.
+
+### Upgrade Notes
+- No configuration changes. Since glueful/framework 1.92.1 runs `beforeSend()` for this
+  extension, apps that never set `emailnotification.app_name` have been sending "Glueful
+  Application" in subjects and footers; after this release they send their `APP_NAME`. An app that
+  set `emailnotification.app_name` keeps that value.
+
 ## [1.14.0] - 2026-09-23
 
 ### Added
