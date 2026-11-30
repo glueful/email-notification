@@ -7,6 +7,7 @@ namespace Glueful\Extensions\EmailNotification\Tests;
 use Glueful\Bootstrap\ApplicationContext;
 use Glueful\Extensions\EmailNotification\EmailChannel;
 use Glueful\Extensions\EmailNotification\EmailNotificationProvider;
+use Glueful\Extensions\EmailNotification\Tests\Support\FakeNotifiable;
 use Glueful\Notifications\Services\ChannelManager;
 use PHPUnit\Framework\TestCase;
 
@@ -204,5 +205,53 @@ final class EmailNotificationProviderTest extends TestCase
         self::assertContains('otp', $context['notification_keys']);
         self::assertContains('reset_token', $context['notification_keys']);
         self::assertContains('reset_url', $context['notification_keys']);
+    }
+
+    /**
+     * @param array<string, mixed> $overrides config dot path => value
+     */
+    private function appNameFrom(array $overrides, array $providerConfig = []): string
+    {
+        $context = $this->context();
+        foreach ($overrides as $key => $value) {
+            $context->overrideConfig($key, $value);
+        }
+        $provider = new EmailNotificationProvider($context, null, $providerConfig);
+        $data = $provider->beforeSend(['otp' => '123456'], new FakeNotifiable('a@app.test'), 'email');
+
+        return (string) $data['app_name'];
+    }
+
+    public function test_app_name_comes_from_the_shared_mail_variables(): void
+    {
+        // An app that sets only APP_NAME: the framework puts it in the shared mail variables.
+        self::assertSame('Parp', $this->appNameFrom([
+            'services.mail.templates.global_variables.app_name' => 'Parp',
+            'app.name' => 'Something else',
+        ]));
+    }
+
+    public function test_app_name_falls_back_to_app_name_config(): void
+    {
+        self::assertSame('Parp', $this->appNameFrom(['app.name' => 'Parp']));
+    }
+
+    public function test_extension_app_name_wins_over_framework_config(): void
+    {
+        self::assertSame('Parp Mail', $this->appNameFrom(
+            ['services.mail.templates.global_variables.app_name' => 'Parp'],
+            ['app_name' => 'Parp Mail'],
+        ));
+    }
+
+    public function test_sender_app_name_is_kept_and_empty_config_falls_back_to_default(): void
+    {
+        $provider = new EmailNotificationProvider($this->context(), null, []);
+        $notifiable = new FakeNotifiable('a@app.test');
+
+        $kept = $provider->beforeSend(['app_name' => 'Sender'], $notifiable, 'email');
+        self::assertSame('Sender', $kept['app_name']);
+
+        self::assertSame('Glueful Application', $this->appNameFrom(['app.name' => '  ']));
     }
 }

@@ -187,7 +187,7 @@ class EmailNotificationProvider implements NotificationExtension
 
         // Add app name to the data for template rendering if not present
         if (!isset($data['app_name'])) {
-            $data['app_name'] = $this->config['app_name'] ?? 'Glueful Application';
+            $data['app_name'] = $this->appName();
         }
 
         // Add current year if not present (useful for copyright notices in templates)
@@ -206,6 +206,28 @@ class EmailNotificationProvider implements NotificationExtension
         }
 
         return $data;
+    }
+
+    /**
+     * The name {{app_name}} renders as when the sender passed none: this extension's own
+     * `app_name`, then the framework's shared mail variables (APP_NAME), then `app.name`.
+     * Up to 1.14.0 only the first was read, so an app that set APP_NAME alone still sent
+     * "Your Glueful Application verification code".
+     */
+    private function appName(): string
+    {
+        $candidates = [
+            $this->config['app_name'] ?? null,
+            config($this->context, 'services.mail.templates.global_variables.app_name'),
+            config($this->context, 'app.name'),
+        ];
+        foreach ($candidates as $name) {
+            if (is_string($name) && trim($name) !== '') {
+                return $name;
+            }
+        }
+
+        return 'Glueful Application';
     }
 
     /**
