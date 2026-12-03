@@ -6,6 +6,21 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-03
+
+### Added
+- **Route switch `emailnotification.routes.enabled`** (env `EMAIL_NOTIFICATION_ROUTES_ENABLED`,
+  default on). Switching it off removes every `/email/*` admin API route (templates and settings)
+  while the email channel, template registry, renderer and settings services keep working, for
+  hosts that mount their own API. It is a framework route switch declared by
+  `EmailNotificationServiceProvider::register()`
+  (`EmailNotificationServiceProvider::ROUTE_SWITCHES`), so its value is part of the cached route
+  table's signature and flipping it rebuilds the table.
+
+### Upgrade notes
+- Requires `glueful/framework` ^1.96.0 (route switches).
+- No behaviour change by default: the switch is on, so every route registers as before.
+
 ## [1.14.1] - 2026-11-30
 
 ### Fixed

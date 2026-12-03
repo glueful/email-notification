@@ -133,6 +133,10 @@ MAIL_FROM_NAME=Your Application
 MAIL_DEBUG=false              # debug-log each outgoing email (recipient/subject/type only)
 MAIL_LOG_RESULTS=false        # info/error-log each send outcome (recipient/subject/type only)
 
+# Route switch (default true): false drops the /email/* admin API while sending,
+# templates and settings keep working (for hosts that mount their own API)
+EMAIL_NOTIFICATION_ROUTES_ENABLED=true
+
 # Recipient domain policy (optional; see Security Features)
 # MAIL_ALLOWED_DOMAINS=yourcompany.com,partner.com
 # MAIL_BLOCKED_DOMAINS=example.com,spam.test
@@ -497,7 +501,8 @@ if ($container->has(EmailTemplateRegistry::class)) {
 ### Admin API
 
 All endpoints require `auth` plus `email.templates.manage` through the `email_permission`
-middleware:
+middleware. They register only while the `emailnotification.routes.enabled` route switch is on
+(`EMAIL_NOTIFICATION_ROUTES_ENABLED`, default `true`):
 
 - `GET /email/templates`
 - `PUT /email/templates/{key}`

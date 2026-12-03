@@ -149,6 +149,18 @@ class EmailNotificationServiceProvider extends \Glueful\Extensions\ServiceProvid
     }
 
     /**
+     * The route switches routes.php registers behind: `config key => default`, matching
+     * config/emailnotification.php. A switch (not an `if (config(...))` around loadRoutesFrom())
+     * puts the value in the cached route table's signature, so flipping it rebuilds the table
+     * instead of serving stale routes.
+     *
+     * @var array<string, bool>
+     */
+    public const ROUTE_SWITCHES = [
+        'emailnotification.routes.enabled' => true,
+    ];
+
+    /**
      * Register the extension
      */
     public function register(ApplicationContext $context): void
@@ -164,6 +176,10 @@ class EmailNotificationServiceProvider extends \Glueful\Extensions\ServiceProvid
         if (isset($config['retry']) && is_array($config['retry'])) {
             $this->mergeConfig('notifications', ['retry' => $config['retry']]);
         }
+
+        foreach (self::ROUTE_SWITCHES as $key => $default) {
+            $this->declareRouteSwitch($key, $default);
+        }
     }
 
     /**
@@ -172,6 +188,7 @@ class EmailNotificationServiceProvider extends \Glueful\Extensions\ServiceProvid
     public function boot(ApplicationContext $context): void
     {
         // Migrations are declared by the composer manifest (extra.glueful.migrations).
+        // The routes file gates itself on the `emailnotification.routes.enabled` route switch.
         $this->loadRoutesFrom(__DIR__ . '/../routes.php');
 
         if ($this->app->has(EmailTemplateRegistry::class)) {

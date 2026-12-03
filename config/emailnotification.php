@@ -20,6 +20,13 @@ return [
         ],
     ],
 
+    // Route switch (framework ^1.96): when false, none of the /email/* admin API routes
+    // register. The email channel, templates and settings services stay available, for hosts
+    // that mount their own API. Part of the route cache's signature.
+    'routes' => [
+        'enabled' => env('EMAIL_NOTIFICATION_ROUTES_ENABLED', true),
+    ],
+
     // Retry configuration
     'retry' => [
         'enabled' => env('MAIL_RETRY_ENABLED', true),
