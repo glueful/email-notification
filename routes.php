@@ -8,6 +8,12 @@ use Glueful\Routing\Router;
 
 /** @var \Glueful\Routing\Router $router Router instance injected by RouteManifest::load() */
 
+// Route switch `emailnotification.routes.enabled` (EMAIL_NOTIFICATION_ROUTES_ENABLED, default on):
+// when off, the /email/* admin API does not register; sending, templates and settings stay active.
+if (!$router->routeSwitchEnabled('emailnotification.routes.enabled')) {
+    return;
+}
+
 $router->group(['prefix' => '/email', 'middleware' => ['auth']], function (Router $router): void {
     $gate = 'email_permission:email.templates.manage';
 
