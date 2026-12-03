@@ -6,6 +6,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-03
+
 ### Added
 - **Route switch `emailnotification.routes.enabled`** (env `EMAIL_NOTIFICATION_ROUTES_ENABLED`,
   default on). Switching it off removes every `/email/*` admin API route (templates and settings)
