@@ -6,6 +6,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-06
+
 ### Fixed
 - **The extension boots without an encryption key.** `boot()` resolves the email channel, which
   reads its settings through `SettingsRepository`, and the repository was built with the
