@@ -11,10 +11,19 @@ final class SettingsRepository
 {
     private const PASSWORD_AAD = 'email.smtp_password';
 
+    /** @var (\Closure(): EncryptionService)|EncryptionService */
+    private \Closure|EncryptionService $encryption;
+
+    /**
+     * @param (\Closure(): EncryptionService)|EncryptionService $encryption a closure defers building the
+     *        service, whose constructor throws when the app has no encryption key yet, to the first
+     *        password read or write
+     */
     public function __construct(
         private readonly Connection $connection,
-        private readonly EncryptionService $encryption
+        \Closure|EncryptionService $encryption
     ) {
+        $this->encryption = $encryption;
     }
 
     public function get(string $key): ?string
@@ -30,7 +39,7 @@ final class SettingsRepository
     public function set(string $key, string $value): void
     {
         $stored = $key === 'password' && $value !== ''
-            ? $this->encryption->encrypt($value, self::PASSWORD_AAD)
+            ? $this->encryption()->encrypt($value, self::PASSWORD_AAD)
             : $value;
         $now = date('Y-m-d H:i:s');
         $pdo = $this->connection->getPDO();
@@ -60,6 +69,15 @@ final class SettingsRepository
 
     public function decryptPassword(string $ciphertext): string
     {
-        return $this->encryption->decrypt($ciphertext, self::PASSWORD_AAD);
+        return $this->encryption()->decrypt($ciphertext, self::PASSWORD_AAD);
+    }
+
+    private function encryption(): EncryptionService
+    {
+        if ($this->encryption instanceof \Closure) {
+            $this->encryption = ($this->encryption)();
+        }
+
+        return $this->encryption;
     }
 }

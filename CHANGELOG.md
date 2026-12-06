@@ -6,6 +6,17 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-06
+
+### Fixed
+- **The extension boots without an encryption key.** `boot()` resolves the email channel, which
+  reads its settings through `SettingsRepository`, and the repository was built with the
+  framework's `EncryptionService`, whose constructor throws while `APP_KEY` is empty. Since
+  glueful/framework 1.99 a throw in an extension's `boot()` stops the boot, so an install with no
+  key yet could not run any command, including the one that generates the key. The provider now
+  builds the repository with `makeSettingsRepository()`, which defers the encryption service to the
+  first SMTP password read or write. Storing the password still needs the key.
+
 ## [1.15.0] - 2026-12-03
 
 ### Added
