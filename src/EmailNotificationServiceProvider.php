@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Glueful\Extensions\EmailNotification;
 
 use Glueful\Bootstrap\ApplicationContext;
+use Glueful\Database\Connection;
+use Glueful\Encryption\EncryptionService;
 use Glueful\Extensions\Contracts\Email\EmailTemplateRegistry;
 use Glueful\Extensions\EmailNotification\Http\RequireEmailPermission;
 use Glueful\Extensions\EmailNotification\Http\SettingsController;
@@ -18,6 +20,7 @@ use Glueful\Extensions\EmailNotification\Templates\TemplateRenderer;
 use Glueful\Extensions\EmailNotification\Settings\EmailSettings;
 use Glueful\Extensions\EmailNotification\Settings\SettingsRepository;
 use Glueful\Permissions\Catalog\Permission;
+use Psr\Container\ContainerInterface;
 
 /**
  * Email Notification Service Provider
@@ -102,9 +105,8 @@ class EmailNotificationServiceProvider extends \Glueful\Extensions\ServiceProvid
                 'autowire' => true,
             ],
             SettingsRepository::class => [
-                'class' => SettingsRepository::class,
+                'factory' => [self::class, 'makeSettingsRepository'],
                 'shared' => true,
-                'autowire' => true,
             ],
             EmailSettings::class => [
                 'class' => EmailSettings::class,
@@ -180,6 +182,20 @@ class EmailNotificationServiceProvider extends \Glueful\Extensions\ServiceProvid
         foreach (self::ROUTE_SWITCHES as $key => $default) {
             $this->declareRouteSwitch($key, $default);
         }
+    }
+
+    /**
+     * Builds the settings repository without building the encryption service: boot() resolves the
+     * email channel, which reads its settings here, and the encryption service's constructor throws
+     * while the app has no APP_KEY. Since glueful/framework 1.99 a throw in boot() stops the boot,
+     * so an install without a key could not run any command, including the one that generates it.
+     */
+    public static function makeSettingsRepository(ContainerInterface $container): SettingsRepository
+    {
+        return new SettingsRepository(
+            $container->get(Connection::class),
+            static fn (): EncryptionService => $container->get(EncryptionService::class),
+        );
     }
 
     /**
