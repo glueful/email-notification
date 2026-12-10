@@ -185,15 +185,8 @@ class EmailNotificationProvider implements NotificationExtension
             return $data;
         }
 
-        // Add app name to the data for template rendering if not present
-        if (!isset($data['app_name'])) {
-            $data['app_name'] = $this->appName();
-        }
-
-        // Add current year if not present (useful for copyright notices in templates)
-        if (!isset($data['current_year'])) {
-            $data['current_year'] = date('Y');
-        }
+        // The site's name and the current year, where the sender passed none (copyright notices).
+        $data += $this->siteVariables();
 
         // Check debug mode
         if (!empty($this->config['debug']['enabled'])) {
@@ -206,6 +199,18 @@ class EmailNotificationProvider implements NotificationExtension
         }
 
         return $data;
+    }
+
+    /**
+     * The values every email takes from the site rather than from its sender: {{app_name}} and
+     * {{current_year}}. A real send fills them in beforeSend(); the admin's test send uses them in
+     * place of the placeholders' samples, so a test says what a real email will.
+     *
+     * @return array{app_name: string, current_year: string}
+     */
+    public function siteVariables(): array
+    {
+        return ['app_name' => $this->appName(), 'current_year' => date('Y')];
     }
 
     /**

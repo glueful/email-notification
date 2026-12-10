@@ -10,6 +10,7 @@ use Glueful\Encryption\EncryptionService;
 use Glueful\Extensions\EmailNotification\Database\Migrations\CreateEmailSettingsTable;
 use Glueful\Extensions\EmailNotification\Database\Migrations\CreateEmailTemplatesTable;
 use Glueful\Extensions\EmailNotification\EmailFormatter;
+use Glueful\Extensions\EmailNotification\EmailNotificationProvider;
 use Glueful\Extensions\EmailNotification\Tests\Support\CapturingEmailChannel;
 use Glueful\Extensions\EmailNotification\Http\SettingsController;
 use Glueful\Extensions\EmailNotification\Http\TemplatesController;
@@ -29,10 +30,14 @@ final class EmailAdminControllerTest extends TestCase
 
     private const APP_KEY = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
+    /** The site's APP_NAME (app.name): what {{app_name}} reads in a real send. */
+    private const SITE_NAME = 'Tresstuft Beauty';
+
     private function context(): ApplicationContext
     {
         $context = new ApplicationContext(sys_get_temp_dir());
         $context->mergeConfigDefaults('encryption', ['key' => self::APP_KEY, 'previous_keys' => []]);
+        $context->mergeConfigDefaults('app', ['name' => self::SITE_NAME]);
         $context->mergeConfigDefaults('services', [
             'mail' => [
                 'default' => 'smtp',
@@ -88,7 +93,14 @@ final class EmailAdminControllerTest extends TestCase
         ], new EmailFormatter($context, [], [], $renderer));
 
         return [
-            new TemplatesController($registry, $overrides, $engine, $renderer, $this->channel),
+            new TemplatesController(
+                $registry,
+                $overrides,
+                $engine,
+                $renderer,
+                $this->channel,
+                new EmailNotificationProvider($context, $this->channel),
+            ),
             new SettingsController(
                 $context,
                 $settingsRepository,
@@ -212,7 +224,7 @@ final class EmailAdminControllerTest extends TestCase
 
         self::assertCount(1, $this->channel->sent);
         $message = $this->channel->sent[0];
-        self::assertSame('Verify your Glueful email', $message->getSubject()); // sample app_name
+        self::assertSame('Verify your Tresstuft Beauty email', $message->getSubject()); // the site's name
         self::assertStringContainsString('123456', (string) $message->getHtmlBody()); // sample otp
         self::assertSame('operator@app.test', $message->getTo()[0]->getAddress());
 
@@ -229,8 +241,39 @@ final class EmailAdminControllerTest extends TestCase
             'verification'
         );
         self::assertCount(2, $this->channel->sent);
-        self::assertSame('Custom verify Glueful', $this->channel->sent[1]->getSubject());
+        self::assertSame('Custom verify Tresstuft Beauty', $this->channel->sent[1]->getSubject());
         self::assertStringContainsString('Code 123456', (string) $this->channel->sent[1]->getHtmlBody());
+    }
+
+    public function test_a_test_send_names_the_site_and_the_year_as_a_real_send_does(): void
+    {
+        [$templates] = $this->controllers();
+
+        // Every placeholder's sample fills a test send, but {{app_name}} and {{current_year}} are
+        // the site's own: a real send fills them from APP_NAME and the date, and so does a test.
+        // The welcome email's footer reads "© {{current_year}} {{app_name}}".
+        $templates->testSend(
+            $this->jsonRequest('POST', '/email/templates/welcome/test', ['to' => 'operator@app.test']),
+            'welcome'
+        );
+        self::assertCount(1, $this->channel->sent);
+        $message = $this->channel->sent[0];
+        self::assertSame('Welcome to Tresstuft Beauty', $message->getSubject());
+        $html = (string) $message->getHtmlBody();
+        self::assertStringContainsString('Welcome to Tresstuft Beauty!', $html);
+        self::assertStringContainsString('&copy; ' . date('Y') . ' Tresstuft Beauty.', $html);
+        self::assertStringNotContainsString('Glueful', $html);
+
+        // The template list's sample for {{app_name}} is the site's name too, so what the admin
+        // shows as an example is what the email will say.
+        $list = $this->json($templates->index(new Request()));
+        foreach ($list['data']['templates'] as $template) {
+            foreach ($template['placeholders'] as $placeholder) {
+                if ($placeholder['name'] === 'app_name') {
+                    self::assertSame('Tresstuft Beauty', $placeholder['sample'], $template['key']);
+                }
+            }
+        }
     }
 
     public function test_settings_test_send_actually_sends_and_validates_to(): void

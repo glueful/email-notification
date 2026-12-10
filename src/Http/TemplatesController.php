@@ -7,6 +7,7 @@ namespace Glueful\Extensions\EmailNotification\Http;
 use Glueful\Extensions\Contracts\Email\EmailTemplateDefinition;
 use Glueful\Extensions\Contracts\Email\EmailTemplateRegistry;
 use Glueful\Extensions\EmailNotification\EmailChannel;
+use Glueful\Extensions\EmailNotification\EmailNotificationProvider;
 use Glueful\Extensions\EmailNotification\Templates\MustacheLiteEngine;
 use Glueful\Extensions\EmailNotification\Templates\OverrideRepository;
 use Glueful\Extensions\EmailNotification\Templates\TemplateEngine;
@@ -22,7 +23,8 @@ final class TemplatesController
         private readonly OverrideRepository $overrides,
         private readonly TemplateEngine $engine,
         private readonly TemplateRenderer $renderer,
-        private readonly EmailChannel $channel
+        private readonly EmailChannel $channel,
+        private readonly EmailNotificationProvider $provider
     ) {
     }
 
@@ -183,10 +185,9 @@ final class TemplatesController
             return Response::error('A valid `to` email address is required.', 422);
         }
 
-        $samples = [];
-        foreach ($definition->placeholders as $placeholder) {
-            $samples[$placeholder->name] = $placeholder->sample;
-        }
+        // The placeholders' samples, except what the site itself supplies (its name, the year):
+        // those are the real values, so the test reads as the real email will.
+        $samples = array_replace($this->samples($definition), $this->provider->siteVariables());
 
         // A REAL send through the NORMAL formatter path — template_name +
         // sample data, so the channel renders THIS template (including any
@@ -217,11 +218,31 @@ final class TemplatesController
     }
 
     /**
+     * Each placeholder's example value. {{app_name}}'s is the site's own name, not the generic
+     * sample the definition carries.
+     *
+     * @return array<string, string>
+     */
+    private function samples(EmailTemplateDefinition $definition): array
+    {
+        $samples = [];
+        foreach ($definition->placeholders as $placeholder) {
+            $samples[$placeholder->name] = $placeholder->sample;
+        }
+        if (array_key_exists('app_name', $samples)) {
+            $samples['app_name'] = $this->provider->siteVariables()['app_name'];
+        }
+
+        return $samples;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function templatePayload(EmailTemplateDefinition $definition): array
     {
         $override = $this->overrides->find($definition->key);
+        $samples = $this->samples($definition);
 
         return [
             'key' => $definition->key,
@@ -231,7 +252,7 @@ final class TemplatesController
             'placeholders' => array_map(static fn ($placeholder): array => [
                 'name' => $placeholder->name,
                 'description' => $placeholder->description,
-                'sample' => $placeholder->sample,
+                'sample' => $samples[$placeholder->name],
             ], $definition->placeholders),
             'subject' => $override['subject'] ?? $definition->defaultSubject,
             'body' => $override['body'] ?? $definition->defaultBody,
