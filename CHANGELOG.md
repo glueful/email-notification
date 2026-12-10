@@ -6,6 +6,17 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [1.15.2] - 2026-12-10
+
+### Fixed
+- **A template's test send names the site and the year.** The test send filled every placeholder
+  with its sample, and `{{app_name}}`'s sample is "Glueful", so a site's test email read "Welcome
+  to Glueful" and "© Glueful. All rights reserved." with no year, while its real emails named the
+  site. The test send now fills `{{app_name}}` and `{{current_year}}` the way a real send does
+  (`APP_NAME` and the date, through the new `EmailNotificationProvider::siteVariables()`), and the
+  template list shows the site's name as `{{app_name}}`'s sample. `TemplatesController` takes the
+  provider as a new constructor argument; the container autowires it.
+
 ## [1.15.1] - 2026-12-06
 
 ### Fixed
