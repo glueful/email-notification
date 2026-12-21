@@ -31,11 +31,18 @@ final class TemplateRenderer
         // Subjects are plain-text headers, not HTML — raw interpolation
         // (render() would deliver 'Q&amp;A Hub' to inboxes).
         $subject = $this->engine->renderPlain($override['subject'] ?? $definition->defaultSubject, $data);
+
+        // Set before the body renders, not only for the layout: the body is what includes
+        // {{> header}}, whose heading is {{title}}. A title the sender passed wins.
+        $data += ['subject' => $subject];
+        if (($data['title'] ?? '') === '') {
+            $data['title'] = $subject;
+        }
         $body = $this->engine->render($override['body'] ?? $definition->defaultBody, $data);
 
         return [
             'subject' => $subject,
-            'html' => $this->wrap($body, $data + ['subject' => $subject, 'title' => $subject]),
+            'html' => $this->wrap($body, $data),
         ];
     }
 

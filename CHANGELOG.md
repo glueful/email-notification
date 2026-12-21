@@ -6,6 +6,26 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Fixed
+- **An email's heading is its subject, not the word "subject".** The shared header's heading was
+  `{{title|subject}}`, and the text after `|` is printed as it stands when there is no value. The
+  body, which includes the header, was rendered before the title was set, so every template with
+  the header was headed "subject" unless the sender passed a `title`. The renderer now sets
+  `title` and `subject` before it renders the body: the heading is the template's own subject
+  (an edited one included), or the `title` the sender passed. A header you edited that still says
+  `{{title|subject}}` works too.
+- **A button has one label.** `{{else}}` was never supported and a conditional inside another one
+  ended at the first `{{/if}}`, so the default and welcome templates' button read
+  "OpenGet Started", and an email without a link kept a stray `</a>`. `{{#if}}` blocks now nest and
+  take an `{{else}}`; a template you edited that uses them is fixed too.
+
+### Security
+- **A value can't act as template code.** Rendering read its own output again, so a value shown
+  through the header, footer or another partial could contain `{{{name}}}` and put unescaped HTML,
+  such as a link, in the email, or `{{otp}}` and show another variable. A template is now rendered
+  in one pass and values are only ever text. A sender that relied on placeholders inside a value
+  (`{{name}}` in a `message`) must fill them in before sending.
+
 ## [1.15.2] - 2026-12-10
 
 ### Fixed
