@@ -6,6 +6,8 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [1.15.3] - 2026-12-21
+
 ### Fixed
 - **An email's heading is its subject, not the word "subject".** The shared header's heading was
   `{{title|subject}}`, and the text after `|` is printed as it stands when there is no value. The
