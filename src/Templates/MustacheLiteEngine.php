@@ -37,50 +37,120 @@ final class MustacheLiteEngine implements TemplateEngine
     }
 
     /**
+     * One pass over the template, appending each tag's output to the result. The output is never
+     * read again: a value is text whatever it contains, so `{{{name}}}` typed into a name cannot
+     * fill in another variable or slip past the escaping.
+     *
      * @param array<string, mixed> $data
      */
     private function renderWith(string $template, array $data, bool $escape): string
     {
-        $template = preg_replace_callback(
-            '/\{\{>\s+([a-zA-Z0-9_\-\.\/]+)\}\}/',
-            fn (array $matches): string => $this->includePartial(trim((string) $matches[1]), $data),
-            $template
-        ) ?? $template;
+        $tokens = $this->tokenize($template);
+        $blocks = $this->conditionalBlocks($tokens);
+        $output = '';
 
-        $template = preg_replace_callback(
-            '/\{\{#if\s+([a-zA-Z0-9_\.]+)\}\}(.*?)\{\{\/if\}\}/s',
-            function (array $matches) use ($data): string {
-                $variable = (string) $matches[1];
-                $content = (string) $matches[2];
+        for ($i = 0, $count = count($tokens); $i < $count; $i++) {
+            [$type, $value] = $tokens[$i];
 
-                return $this->truthy($variable, $data) ? $content : '';
-            },
-            $template
-        ) ?? $template;
+            if ($type === 'text') {
+                $output .= $value;
+            } elseif ($type === 'raw') {
+                $output .= $this->resolveValue($value, $data, null) ?? '';
+            } elseif ($type === 'partial') {
+                $output .= $this->includePartial($value, $data);
+            } elseif ($type === 'variable') {
+                $output .= $this->variable($value, $data, $escape);
+            } elseif ($type === 'if' && isset($blocks[$i]) && !$this->truthy($value, $data)) {
+                $i = $blocks[$i];
+            } elseif ($type === 'else' && isset($blocks[$i])) {
+                // Reached only from the branch that was shown: skip the other one.
+                $i = $blocks[$i];
+            }
+        }
 
-        $template = preg_replace_callback(
-            '/\{\{\{\s*([a-zA-Z0-9_\.]+)\s*\}\}\}/',
-            function (array $matches) use ($data): string {
-                $value = $this->resolveValue(trim((string) $matches[1]), $data, null);
+        return $output;
+    }
 
-                return $value === null ? '' : $value;
-            },
-            $template
-        ) ?? $template;
+    /**
+     * @return list<array{0: string, 1: string}> type (text, raw, partial, if, else, endif,
+     *                                           variable) and its text, key or partial name
+     */
+    private function tokenize(string $template): array
+    {
+        $parts = preg_split(
+            '/(\{\{\{\s*[a-zA-Z0-9_\.]+\s*\}\}\}|\{\{[^}]+\}\})/',
+            $template,
+            -1,
+            PREG_SPLIT_DELIM_CAPTURE
+        );
+        if ($parts === false) {
+            return [['text', $template]];
+        }
 
-        return preg_replace_callback(
-            '/\{\{([^}]+)\}\}/',
-            function (array $matches) use ($data, $escape): string {
-                $parts = explode('|', (string) $matches[1]);
-                $key = trim($parts[0]);
-                $default = isset($parts[1]) ? trim($parts[1]) : '';
+        $tokens = [];
+        foreach ($parts as $index => $part) {
+            // Odd parts are the captured tags; even ones the text between them.
+            if ($index % 2 === 0) {
+                $tokens[] = ['text', $part];
+            } elseif (preg_match('/^\{\{\{\s*([a-zA-Z0-9_\.]+)\s*\}\}\}$/', $part, $match) === 1) {
+                $tokens[] = ['raw', $match[1]];
+            } elseif (preg_match('/^\{\{>\s+([a-zA-Z0-9_\-\.\/]+)\}\}$/', $part, $match) === 1) {
+                $tokens[] = ['partial', $match[1]];
+            } elseif (preg_match('/^\{\{#if\s+([a-zA-Z0-9_\.]+)\}\}$/', $part, $match) === 1) {
+                $tokens[] = ['if', $match[1]];
+            } elseif ($part === '{{else}}') {
+                $tokens[] = ['else', ''];
+            } elseif ($part === '{{/if}}') {
+                $tokens[] = ['endif', ''];
+            } else {
+                $tokens[] = ['variable', substr($part, 2, -2)];
+            }
+        }
 
-                $value = $this->resolveValue($key, $data, $default);
+        return $tokens;
+    }
 
-                return $escape ? $this->escape($value) : ($value ?? '');
-            },
-            $template
-        ) ?? $template;
+    /**
+     * Where rendering continues after a skipped branch: an `if` maps to its `else`, or to its
+     * `endif` without one, and an `else` to its `endif`. Unbalanced tags are left out, so an
+     * unclosed `if` shows its content.
+     *
+     * @param list<array{0: string, 1: string}> $tokens
+     * @return array<int, int>
+     */
+    private function conditionalBlocks(array $tokens): array
+    {
+        $blocks = [];
+        $open = [];
+
+        foreach ($tokens as $i => [$type]) {
+            if ($type === 'if') {
+                $open[] = ['if' => $i, 'else' => null];
+            } elseif ($type === 'else' && $open !== []) {
+                $open[count($open) - 1]['else'] ??= $i;
+            } elseif ($type === 'endif' && $open !== []) {
+                $block = array_pop($open);
+                $blocks[$block['if']] = $block['else'] ?? $i;
+                if ($block['else'] !== null) {
+                    $blocks[$block['else']] = $i;
+                }
+            }
+        }
+
+        return $blocks;
+    }
+
+    /**
+     * `key` or `key|default text`.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function variable(string $expression, array $data, bool $escape): string
+    {
+        $parts = explode('|', $expression);
+        $value = $this->resolveValue(trim($parts[0]), $data, trim($parts[1] ?? ''));
+
+        return $escape ? $this->escape($value) : ($value ?? '');
     }
 
     /**

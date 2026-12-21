@@ -544,6 +544,9 @@ and all interpolation keeps the escaping rules below.
 > only such slot; only use it for values you fully control. The `action_url`/`reset_url` values are
 > blanked unless their scheme is `http`/`https` (relative URLs pass; `javascript:`/`data:` and
 > malformed URLs are rejected).
+>
+> A value is only ever text: template tags inside it (`{{otp}}`, `{{{name}}}`) are shown as typed,
+> not filled in.
 
 **Conditional Blocks**:
 ```html
@@ -551,8 +554,12 @@ and all interpolation keeps the escaping rules below.
 <div class="discount">
     <p>Special offer: {{discount_percent}}% off!</p>
 </div>
+{{else}}
+<p>See what's new this week.</p>
 {{/if}}
 ```
+
+`{{else}}` is optional, and blocks can be nested.
 
 **Partials (Template Includes)**:
 ```html
